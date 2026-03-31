@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FOSC Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f5f3ef;--bg2:#faf9f7;--bg3:#ffffff;--bg4:#ede9e3;--bg5:#e6e2db;
+  --b1:rgba(0,0,0,0.07);--b2:rgba(0,0,0,0.12);--b3:rgba(0,0,0,0.18);
+  --t1:#1a1814;--t2:#5c5850;--t3:#9e998f;--t4:#c4bfb5;
+  --m:#5b4fcf;--c82:#b8680a;--cbl:#b83050;--cf:#1a7a68;
+  --mbg:rgba(91,79,207,0.07);--82bg:rgba(184,104,10,0.07);
+  --blbg:rgba(184,48,80,0.07);--fbg:rgba(26,122,104,0.07);
+  --mbr:rgba(91,79,207,0.2);--82br:rgba(184,104,10,0.2);
+  --blbr:rgba(184,48,80,0.2);--fbr:rgba(26,122,104,0.2);
+  --red:#c03030;--amber:#b8680a;--green:#1a7a40;
+}
+html,body{height:100%;background:var(--bg);color:var(--t1);font-family:'DM Sans',sans-serif;font-size:14px;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 22px;height:52px;background:var(--bg3);border-bottom:1px solid var(--b1);flex-shrink:0;}
+.logo{font-size:15px;font-weight:500;letter-spacing:.04em;display:flex;align-items:center;gap:10px;}
+.logo em{color:var(--m);font-style:normal;}
+.ondot{width:7px;height:7px;border-radius:50%;background:#2a9a4a;box-shadow:0 0 0 2px rgba(42,154,74,0.2);}
+.status-txt{font-size:10px;font-family:'DM Mono',monospace;display:flex;align-items:center;gap:6px;}
+
+/* MAIN TABS */
+.main-tabs{display:flex;background:var(--bg3);border-bottom:1px solid var(--b1);flex-shrink:0;}
+.main-tab{padding:11px 20px;font-size:12px;font-weight:500;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;user-select:none;}
+.main-tab:hover{color:var(--t2);}
+.main-tab.on{color:var(--t1);border-bottom-color:var(--m);}
+.main-tab.tasks-tab.on{border-bottom-color:var(--c82);}
+
+/* SETUP OVERLAY */
+.setup-overlay{position:fixed;inset:0;background:rgba(245,243,239,0.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:200;}
+.setup-box{background:var(--bg3);border:1px solid var(--b2);border-radius:16px;padding:36px;width:420px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,0.08);}
+.setup-title{font-size:20px;font-weight:500;margin-bottom:6px;}
+.setup-title em{color:var(--m);font-style:normal;}
+.setup-sub{font-size:12px;color:var(--t2);line-height:1.7;margin-bottom:22px;}
+.setup-label{font-size:10px;color:var(--t3);font-family:'DM Mono',monospace;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;}
+.setup-input{width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:8px;padding:10px 14px;color:var(--t1);font-size:13px;font-family:'DM Mono',monospace;outline:none;margin-bottom:12px;transition:border-color .15s;}
+.setup-input:focus{border-color:var(--m);}
+.setup-btn{width:100%;padding:12px;background:var(--m);border:none;border-radius:8px;color:#fff;font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.setup-btn:hover{opacity:.88;}
+.setup-err{font-size:11px;color:var(--red);margin-top:8px;display:none;}
+.setup-note{font-size:10px;color:var(--t3);margin-top:12px;text-align:center;line-height:1.6;}
+.setup-note a{color:var(--m);text-decoration:none;}
+
+/* PAGE CONTAINERS */
+.page{display:none;flex:1;overflow:hidden;}
+.page.on{display:flex;}
+
+/* ────── TASKS PAGE ────── */
+.tasks-page{flex-direction:column;background:var(--bg);}
+.tasks-topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--b1);background:var(--bg2);flex-shrink:0;gap:12px;flex-wrap:wrap;}
+.tasks-topbar-left{display:flex;align-items:center;gap:10px;}
+.tasks-title{font-size:14px;font-weight:500;}
+.add-task-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--m);color:#fff;border:none;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity .15s;}
+.add-task-btn:hover{opacity:.88;}
+.filter-chips{display:flex;gap:5px;flex-wrap:wrap;}
+.fchip{padding:3px 10px;border-radius:20px;font-size:11px;cursor:pointer;border:1px solid var(--b2);background:transparent;color:var(--t3);transition:all .12s;font-family:'DM Sans',sans-serif;}
+.fchip:hover{color:var(--t2);}
+.fchip.on{background:var(--bg4);border-color:var(--b3);color:var(--t1);font-weight:500;}
+
+/* KANBAN */
+.kanban{display:flex;gap:14px;padding:16px 20px;overflow-x:auto;flex:1;align-items:flex-start;}
+.kanban::-webkit-scrollbar{height:4px;}
+.kanban::-webkit-scrollbar-thumb{background:var(--b2);}
+.col{width:260px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;}
+.col-header{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;}
+.col-header.todo{background:#faeeda;}
+.col-header.doing{background:var(--mbg);}
+.col-header.done{background:#eaf3de;}
+.col-title{font-size:11px;font-weight:500;}
+.col-title.todo{color:var(--amber);}
+.col-title.doing{color:var(--m);}
+.col-title.done{color:var(--green);}
+.col-count{font-size:10px;padding:1px 6px;border-radius:10px;font-family:'DM Mono',monospace;}
+.col-count.todo{background:rgba(184,104,10,0.15);color:var(--amber);}
+.col-count.doing{background:var(--mbr);color:var(--m);}
+.col-count.done{background:rgba(26,122,64,0.15);color:var(--green);}
+
+/* TASK CARD */
+.task-card{background:var(--bg3);border:1px solid var(--b1);border-radius:10px;padding:12px 14px;cursor:pointer;transition:all .15s;position:relative;}
+.task-card:hover{border-color:var(--b2);box-shadow:0 2px 8px rgba(0,0,0,0.05);}
+.task-card.doing{border-left:3px solid var(--m);}
+.task-card.todo{border-left:3px solid var(--amber);}
+.task-card.done{opacity:.65;}
+.task-card.done .task-title{text-decoration:line-through;color:var(--t3);}
+.task-proj{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 7px;border-radius:4px;margin-bottom:7px;font-weight:500;font-family:'DM Mono',monospace;}
+.task-title{font-size:13px;font-weight:500;color:var(--t1);line-height:1.4;margin-bottom:6px;}
+.task-desc{font-size:11px;color:var(--t3);line-height:1.5;margin-bottom:8px;}
+.task-footer{display:flex;align-items:center;justify-content:space-between;}
+.task-urgency{font-size:9px;padding:2px 6px;border-radius:4px;font-family:'DM Mono',monospace;font-weight:500;}
+.urg-high{background:#fcebeb;color:var(--red);}
+.urg-mid{background:#faeeda;color:var(--amber);}
+.urg-low{background:#eaf3de;color:var(--green);}
+.task-actions{display:flex;gap:4px;}
+.task-btn{padding:3px 7px;border:1px solid var(--b2);border-radius:5px;background:transparent;font-size:10px;color:var(--t3);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .12s;}
+.task-btn:hover{background:var(--bg4);color:var(--t1);}
+.task-btn.del:hover{background:#fcebeb;color:var(--red);border-color:rgba(192,48,48,0.3);}
+
+/* ADD TASK MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(245,243,239,0.85);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:150;display:none;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--bg3);border:1px solid var(--b2);border-radius:14px;padding:28px;width:440px;max-width:92vw;box-shadow:0 8px 32px rgba(0,0,0,0.08);}
+.modal-title{font-size:16px;font-weight:500;margin-bottom:18px;}
+.form-row{margin-bottom:14px;}
+.form-label{font-size:10px;color:var(--t3);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px;display:block;}
+.form-input,.form-select,.form-textarea{width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:7px;padding:8px 12px;color:var(--t1);font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .15s;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--m);}
+.form-textarea{resize:vertical;min-height:70px;line-height:1.5;}
+.form-select{cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239e998f' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.modal-actions{display:flex;gap:8px;margin-top:20px;}
+.modal-btn{flex:1;padding:10px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;}
+.modal-btn.cancel{background:var(--bg4);border:1px solid var(--b2);color:var(--t2);}
+.modal-btn.cancel:hover{background:var(--bg5);}
+.modal-btn.save{background:var(--m);border:none;color:#fff;}
+.modal-btn.save:hover{opacity:.88;}
+
+/* ────── CHAT PAGE ────── */
+.chat-page{flex-direction:row;}
+.sidebar{width:200px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--b1);overflow-y:auto;display:flex;flex-direction:column;}
+.sidebar::-webkit-scrollbar{width:3px;}
+.sidebar::-webkit-scrollbar-thumb{background:var(--b2);}
+.slabel{font-size:9px;font-weight:500;color:var(--t4);text-transform:uppercase;letter-spacing:.08em;padding:14px 14px 6px;font-family:'DM Mono',monospace;}
+.qbtn{display:block;width:100%;text-align:left;padding:7px 14px;border:none;background:transparent;color:var(--t2);font-size:11px;cursor:pointer;transition:all .12s;font-family:'DM Sans',sans-serif;}
+.qbtn:hover{background:var(--bg4);color:var(--t1);}
+.qbtn strong{display:block;font-weight:500;color:var(--t1);}
+.qbtn span{display:block;font-size:10px;color:var(--t3);margin-top:1px;}
+.pcrd{margin:2px 10px;padding:9px 11px;background:var(--bg3);border-radius:8px;border:1px solid var(--b1);cursor:pointer;transition:all .15s;}
+.pcrd:hover{border-color:var(--b2);}
+.pcrd-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;}
+.pcrd-name{font-size:11px;font-weight:500;}
+.pcrd-badge{font-size:9px;padding:2px 6px;border-radius:4px;font-family:'DM Mono',monospace;}
+.bred{background:rgba(192,48,48,0.1);color:var(--red);}
+.bamber{background:rgba(184,104,10,0.1);color:var(--amber);}
+.pcrd-desc{font-size:10px;color:var(--t3);}
+.tl{padding:10px 14px 16px;}
+.tl-item{font-size:10px;color:var(--t3);line-height:2.3;font-family:'DM Mono',monospace;}
+.key-btn{margin:6px 10px 12px;padding:7px 11px;background:transparent;border:1px dashed var(--b2);border-radius:7px;color:var(--t3);font-size:10px;font-family:'DM Mono',monospace;cursor:pointer;width:calc(100% - 20px);text-align:left;transition:all .12s;}
+.key-btn:hover{background:var(--bg4);color:var(--t2);}
+
+/* CHAT INNER */
+.chat-inner{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
+.agent-tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--b1);overflow-x:auto;flex-shrink:0;}
+.agent-tabs::-webkit-scrollbar{display:none;}
+.agent-tab{display:flex;align-items:center;gap:7px;padding:9px 16px;cursor:pointer;border-bottom:2px solid transparent;color:var(--t3);font-size:11px;font-weight:500;white-space:nowrap;transition:all .15s;user-select:none;}
+.agent-tab:hover{color:var(--t2);}
+.agent-tab.on{color:var(--t1);}
+.agent-tab.on.tm{border-bottom-color:var(--m);}
+.agent-tab.on.t82{border-bottom-color:var(--c82);}
+.agent-tab.on.tbl{border-bottom-color:var(--cbl);}
+.agent-tab.on.tf{border-bottom-color:var(--cf);}
+.atdot{width:6px;height:6px;border-radius:50%;}
+.tm .atdot{background:var(--m);}
+.t82 .atdot{background:var(--c82);}
+.tbl .atdot{background:var(--cbl);}
+.tf .atdot{background:var(--cf);}
+.chat-hdr{padding:11px 18px;border-bottom:1px solid var(--b1);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;background:var(--bg2);}
+.av{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:'DM Mono',monospace;flex-shrink:0;}
+.av-m {background:var(--mbg);color:var(--m);border:1px solid var(--mbr);}
+.av-82{background:var(--82bg);color:var(--c82);border:1px solid var(--82br);}
+.av-bl{background:var(--blbg);color:var(--cbl);border:1px solid var(--blbr);}
+.av-f {background:var(--fbg);color:var(--cf);border:1px solid var(--fbr);}
+.chat-name{font-size:13px;font-weight:500;}
+.chat-role{font-size:10px;color:var(--t3);margin-top:2px;}
+.multi-btn{display:flex;align-items:center;gap:5px;cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid var(--b1);background:transparent;transition:all .15s;}
+.multi-btn:hover{border-color:var(--b2);background:var(--bg4);}
+.multi-btn.on{border-color:rgba(42,154,74,0.4);background:rgba(42,154,74,0.08);}
+.multi-dot{width:6px;height:6px;border-radius:50%;background:var(--t4);transition:background .2s;}
+.multi-btn.on .multi-dot{background:#2a9a4a;}
+.multi-txt{font-size:10px;color:var(--t3);font-family:'DM Mono',monospace;}
+.multi-btn.on .multi-txt{color:#2a8a40;}
+.msgs{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;}
+.msgs::-webkit-scrollbar{width:4px;}
+.msgs::-webkit-scrollbar-thumb{background:var(--b2);}
+.msg{display:flex;gap:10px;animation:fu .2s ease;}
+@keyframes fu{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.msg.user{flex-direction:row-reverse;}
+.mav{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;margin-top:2px;font-family:'DM Mono',monospace;}
+.mav-u{background:var(--bg4);color:var(--t2);border:1px solid var(--b2);}
+.mcontent{flex:1;max-width:calc(100% - 38px);}
+.mmeta{font-size:9px;color:var(--t3);margin-bottom:5px;font-family:'DM Mono',monospace;}
+.msg.user .mmeta{text-align:right;}
+.mbubble{padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.7;word-break:break-word;}
+.msg.user .mbubble{background:var(--bg3);border:1px solid var(--b2);color:var(--t1);}
+.mbubble.bm {background:var(--mbg);border:1px solid var(--mbr);color:var(--t1);}
+.mbubble.b82{background:var(--82bg);border:1px solid var(--82br);color:var(--t1);}
+.mbubble.bbl{background:var(--blbg);border:1px solid var(--blbr);color:var(--t1);}
+.mbubble.bf {background:var(--fbg);border:1px solid var(--fbr);color:var(--t1);}
+.typing{display:flex;gap:4px;align-items:center;padding:10px 14px;}
+.tdot2{width:5px;height:5px;border-radius:50%;background:var(--t4);animation:bl 1.2s infinite;}
+.tdot2:nth-child(2){animation-delay:.2s;}
+.tdot2:nth-child(3){animation-delay:.4s;}
+@keyframes bl{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:8px;}
+.empty-t{font-size:18px;color:var(--t3);font-weight:500;}
+.empty-s{font-size:12px;text-align:center;max-width:260px;line-height:1.7;color:var(--t4);}
+.inp-area{padding:14px 20px;border-top:1px solid var(--b1);flex-shrink:0;background:var(--bg2);}
+.chips{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap;align-items:center;}
+.chips-lbl{font-size:10px;color:var(--t4);font-family:'DM Mono',monospace;}
+.chip{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--b2);background:transparent;color:var(--t3);transition:all .12s;font-family:'DM Sans',sans-serif;}
+.chip:hover{color:var(--t2);border-color:var(--b3);}
+.chip.on{color:var(--t1);}
+.cm.on {background:var(--mbg);border-color:var(--mbr);color:var(--m);}
+.c82.on{background:var(--82bg);border-color:var(--82br);color:var(--c82);}
+.cbl.on{background:var(--blbg);border-color:var(--blbr);color:var(--cbl);}
+.cf2.on{background:var(--fbg);border-color:var(--fbr);color:var(--cf);}
+.call.on{background:var(--bg4);border-color:var(--b3);color:var(--t1);}
+.irow{display:flex;gap:10px;align-items:flex-end;}
+.cinput{flex:1;background:var(--bg3);border:1px solid var(--b2);border-radius:10px;padding:10px 14px;color:var(--t1);font-size:13px;font-family:'DM Sans',sans-serif;resize:none;outline:none;min-height:42px;max-height:120px;line-height:1.5;transition:border-color .15s;}
+.cinput:focus{border-color:var(--m);}
+.cinput::placeholder{color:var(--t4);}
+.sbtn{width:42px;height:42px;border-radius:10px;border:none;background:var(--m);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px;transition:opacity .15s;}
+.sbtn:hover{opacity:.85;}
+.sbtn:disabled{opacity:.25;cursor:not-allowed;}
+.hint{font-size:9px;color:var(--t4);margin-top:7px;font-family:'DM Mono',monospace;}
+code{background:var(--bg4);padding:1px 5px;border-radius:3px;font-family:'DM Mono',monospace;font-size:11px;}
+strong{font-weight:500;}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-direction:column;height:100vh;overflow:hidden;">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="logo">FOSC <em>Command</em><div class="ondot"></div></div>
+    <div class="status-txt" id="api-status">
+      <span style="width:6px;height:6px;border-radius:50%;background:var(--t4);display:inline-block;"></span>
+      API 키 미설정
+    </div>
+  </div>
+
+  <!-- MAIN TAB BAR -->
+  <div class="main-tabs">
+    <div class="main-tab on" id="mtab-tasks" onclick="switchMainTab('tasks')">📋 업무 현황판</div>
+    <div class="main-tab" id="mtab-chat" onclick="switchMainTab('chat')">💬 에이전트 채팅</div>
+  </div>
+
+  <!-- ═══════════ TASKS PAGE ═══════════ -->
+  <div class="page tasks-page on" id="page-tasks">
+    <div class="tasks-topbar">
+      <div class="tasks-topbar-left">
+        <div class="tasks-title">FOSC 업무 현황판</div>
+        <div class="filter-chips" id="filter-chips">
+          <button class="fchip on" onclick="setFilter('all',this)">전체</button>
+          <button class="fchip" style="color:var(--c82)" onclick="setFilter('82edit',this)">82edit</button>
+          <button class="fchip" style="color:var(--cbl)" onclick="setFilter('Bloom Log',this)">Bloom Log</button>
+          <button class="fchip" style="color:var(--cf)" onclick="setFilter('FOSC Brain',this)">FOSC Brain</button>
+        </div>
+      </div>
+      <button class="add-task-btn" onclick="openModal()">+ 업무 추가</button>
+    </div>
+
+    <div class="kanban" id="kanban">
+      <!-- rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ═══════════ CHAT PAGE ═══════════ -->
+  <div class="page chat-page" id="page-chat">
+    <div class="sidebar">
+      <div class="slabel">Quick Actions</div>
+      <button class="qbtn" onclick="quick('오늘 아침 브리핑. 전체 프로젝트 현황과 오늘 TOP 3 우선순위.')"><strong>오늘 브리핑</strong><span>Master → 전체 현황</span></button>
+      <button class="qbtn" onclick="quick('82edit /products 400 에러를 지금 단계별로 해결해줘.')"><strong>82edit 블로커</strong><span>400에러 즉시 진단</span></button>
+      <button class="qbtn" onclick="quick('Bloom Log Android Gradle 빌드 에러 해결법. 4/2 Play 마감.')"><strong>Bloom D-2</strong><span>Gradle 에러 해결</span></button>
+      <button class="qbtn" onclick="quick('새 아이디어가 생겼어.')"><strong>새 아이디어 체크</strong><span>코칭 프로토콜 작동</span></button>
+      <button class="qbtn" onclick="quick('이번주 팔로업 누락된 것 체크해줘.')"><strong>팔로업 체크</strong><span>누락 방지</span></button>
+
+      <div class="slabel" style="margin-top:6px;">Projects</div>
+      <div class="pcrd" onclick="switchAgent('82',document.getElementById('atab-82'));quick('82edit 현재 상태와 블로커 해결 방법.')">
+        <div class="pcrd-top"><div class="pcrd-name" style="color:var(--c82)">82edit.com</div><div class="pcrd-badge bred">블로커 3</div></div>
+        <div class="pcrd-desc">B2B 크로스보더 · MVP완료</div>
+      </div>
+      <div class="pcrd" style="margin-top:4px;" onclick="switchAgent('bl',document.getElementById('atab-bl'));quick('Bloom Log 현재 상태와 D-2 대응.')">
+        <div class="pcrd-top"><div class="pcrd-name" style="color:var(--cbl)">Bloom Log</div><div class="pcrd-badge bred">D-2</div></div>
+        <div class="pcrd-desc">뷰티앱 · Google Play 제출</div>
+      </div>
+      <div class="pcrd" style="margin-top:4px;" onclick="switchAgent('f',document.getElementById('atab-f'));quick('FOSC Brain 상태. 지금 가장 취약한 도메인은?')">
+        <div class="pcrd-top"><div class="pcrd-name" style="color:var(--cf)">FOSC Brain</div><div class="pcrd-badge bamber">D-194</div></div>
+        <div class="pcrd-desc">전략브레인 · 퇴사 준비</div>
+      </div>
+
+      <div class="tl">
+        <div class="slabel" style="padding:0 0 6px;">Timeline</div>
+        <div class="tl-item">4/2 &nbsp;· Play 제출</div>
+        <div class="tl-item">4/14 · 광저우 출장</div>
+        <div class="tl-item">7/1 &nbsp;· 바이어 인텔</div>
+        <div class="tl-item">9/21 · 5년 리워드</div>
+        <div class="tl-item" style="color:var(--cbl);font-weight:500;">10/11· 퇴사 목표</div>
+      </div>
+      <button class="key-btn" onclick="showSetup()">🔑 API 키 변경</button>
+    </div>
+
+    <div class="chat-inner">
+      <div class="agent-tabs">
+        <div class="agent-tab tm on" id="atab-m"  onclick="switchAgent('m',this)"><div class="atdot"></div>Master</div>
+        <div class="agent-tab t82"   id="atab-82" onclick="switchAgent('82',this)"><div class="atdot"></div>82edit</div>
+        <div class="agent-tab tbl"   id="atab-bl" onclick="switchAgent('bl',this)"><div class="atdot"></div>Bloom Log</div>
+        <div class="agent-tab tf"    id="atab-f"  onclick="switchAgent('f',this)"><div class="atdot"></div>FOSC Brain</div>
+      </div>
+
+      <div class="chat-hdr">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="av av-m" id="hdr-av">M</div>
+          <div>
+            <div class="chat-name" id="hdr-name">Master Orchestrator</div>
+            <div class="chat-role" id="hdr-role">사수 · 우선순위 판단 · 에이전트 총괄</div>
+          </div>
+        </div>
+        <button class="multi-btn" id="multi-btn" onclick="toggleMulti()">
+          <div class="multi-dot"></div>
+          <div class="multi-txt">전체회의</div>
+        </button>
+      </div>
+
+      <div class="msgs" id="msgs">
+        <div class="empty" id="empty">
+          <div class="empty-t">FOSC Command</div>
+          <div class="empty-s">에이전트를 선택하거나 Quick Actions로 시작하세요</div>
+        </div>
+      </div>
+
+      <div class="inp-area">
+        <div class="chips">
+          <span class="chips-lbl">→</span>
+          <button class="chip cm on"  id="chip-m"   onclick="setChip('m')">Master</button>
+          <button class="chip c82"    id="chip-82"  onclick="setChip('82')">82edit</button>
+          <button class="chip cbl"    id="chip-bl"  onclick="setChip('bl')">Bloom Log</button>
+          <button class="chip cf2"    id="chip-f"   onclick="setChip('f')">FOSC Brain</button>
+          <button class="chip call"   id="chip-all" onclick="setChip('all')">전체회의</button>
+        </div>
+        <div class="irow">
+          <textarea class="cinput" id="inp" placeholder="에이전트에게 물어보세요..." rows="1"
+            onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+          <button class="sbtn" id="sbtn" onclick="send()">↑</button>
+        </div>
+        <div class="hint">Enter 전송 · Shift+Enter 줄바꿈</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title">업무 추가</div>
+    <div class="form-row">
+      <label class="form-label">업무명 *</label>
+      <input class="form-input" id="f-title" placeholder="예: /products 400 에러 수정">
+    </div>
+    <div class="form-row">
+      <label class="form-label">상세 내용</label>
+      <textarea class="form-textarea" id="f-desc" placeholder="구체적인 내용, 참고사항 등"></textarea>
+    </div>
+    <div class="form-row-2">
+      <div class="form-row" style="margin:0;">
+        <label class="form-label">프로젝트</label>
+        <select class="form-select" id="f-proj">
+          <option value="82edit">82edit</option>
+          <option value="Bloom Log">Bloom Log</option>
+          <option value="FOSC Brain">FOSC Brain</option>
+          <option value="공통">공통</option>
+        </select>
+      </div>
+      <div class="form-row" style="margin:0;">
+        <label class="form-label">긴급도</label>
+        <select class="form-select" id="f-urg">
+          <option value="high">🔴 긴급</option>
+          <option value="mid" selected>🟡 보통</option>
+          <option value="low">🟢 여유</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">상태</label>
+      <select class="form-select" id="f-status">
+        <option value="todo">대기</option>
+        <option value="doing">진행중</option>
+        <option value="done">완료</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal()">취소</button>
+      <button class="modal-btn save" onclick="saveTask()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETUP MODAL -->
+<div class="setup-overlay" id="setup-overlay">
+  <div class="setup-box">
+    <div class="setup-title">FOSC <em>Command</em> 초기 설정</div>
+    <div class="setup-sub">Anthropic API 키를 입력하면 어느 기기에서든 4개 에이전트와 대화할 수 있습니다. 키는 브라우저 localStorage에만 저장됩니다.</div>
+    <div class="setup-label">Anthropic API Key</div>
+    <input class="setup-input" type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off">
+    <div class="setup-err" id="setup-err">형식 오류 — sk-ant- 로 시작해야 합니다</div>
+    <button class="setup-btn" onclick="saveKey()">저장하고 시작하기</button>
+    <div class="setup-note">키 발급 → <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a><br>브라우저 localStorage 저장 · 서버 미전송</div>
+  </div>
+</div>
+
+<script>
+/* ─── INITIAL TASKS ─── */
+const DEFAULT_TASKS = [
+  {id:1,title:'Android Gradle 빌드 에러 해결',desc:'4/2 Google Play 제출 마감. Capacitor 6, io.bloomlog.app',proj:'Bloom Log',urg:'high',status:'todo'},
+  {id:2,title:'Google Play 제출',desc:'4월 2일 마감. Gradle 해결 후 즉시 제출',proj:'Bloom Log',urg:'high',status:'todo'},
+  {id:3,title:'/products 400 에러 수정',desc:'deprecated 컬럼명 추정. F12→Network탭 확인 후 Lovable 수정',proj:'82edit',urg:'high',status:'todo'},
+  {id:4,title:'Google OAuth bad_jwt 수정',desc:'signInWithOAuth를 외부 Supabase client로 명시 처리 + redirectTo',proj:'82edit',urg:'high',status:'todo'},
+  {id:5,title:'상품 이미지 19개 null 처리',desc:'브랜드 원본 페이지 CDN URL 추출 후 CASE/WHEN 배치 UPDATE',proj:'82edit',urg:'mid',status:'todo'},
+  {id:6,title:'PostHog 설치',desc:'v1.1 Day 1 필수. first_log_at 완료 이벤트 트래킹',proj:'Bloom Log',urg:'mid',status:'todo'},
+  {id:7,title:'FashionGo 바이어 인텔 최종 정리',desc:'Q3 (7월) 기한. 퇴사(10.11) 전 완료 필수',proj:'FOSC Brain',urg:'mid',status:'todo'},
+  {id:8,title:'리텐션 루프 설계',desc:'D-day 카운터 + 오전 8시 컨디션 알림',proj:'Bloom Log',urg:'low',status:'todo'},
+];
+
+/* ─── DATA ─── */
+function loadTasks(){
+  const s=localStorage.getItem('fosc_tasks');
+  if(!s){saveTasks(DEFAULT_TASKS);return DEFAULT_TASKS;}
+  return JSON.parse(s);
+}
+function saveTasks(t){localStorage.setItem('fosc_tasks',JSON.stringify(t));}
+let tasks=loadTasks();
+let nextId=Math.max(...tasks.map(t=>t.id),0)+1;
+let filterProj='all';
+let editId=null;
+
+/* ─── PROJECT CONFIG ─── */
+const PROJ={
+  '82edit':{color:'var(--c82)',bg:'var(--82bg)',br:'var(--82br)'},
+  'Bloom Log':{color:'var(--cbl)',bg:'var(--blbg)',br:'var(--blbr)'},
+  'FOSC Brain':{color:'var(--cf)',bg:'var(--fbg)',br:'var(--fbr)'},
+  '공통':{color:'var(--m)',bg:'var(--mbg)',br:'var(--mbr)'},
+};
+const URG={high:{label:'긴급',cls:'urg-high'},mid:{label:'보통',cls:'urg-mid'},low:{label:'여유',cls:'urg-low'}};
+
+/* ─── RENDER KANBAN ─── */
+function renderKanban(){
+  const cols=['todo','doing','done'];
+  const labels={todo:'대기',doing:'진행중',done:'완료'};
+  let filtered=tasks.filter(t=>filterProj==='all'||t.proj===filterProj);
+  const kanban=document.getElementById('kanban');
+  kanban.innerHTML='';
+  cols.forEach(status=>{
+    const items=filtered.filter(t=>t.status===status);
+    const col=document.createElement('div');col.className='col';
+    col.innerHTML=`
+      <div class="col-header ${status}">
+        <span class="col-title ${status}">${labels[status]}</span>
+        <span class="col-count ${status}">${items.length}</span>
+      </div>`;
+    items.forEach(t=>{
+      const p=PROJ[t.proj]||PROJ['공통'];
+      const u=URG[t.urg]||URG.mid;
+      const card=document.createElement('div');
+      card.className=`task-card ${status}`;
+      card.innerHTML=`
+        <div class="task-proj" style="background:${p.bg};color:${p.color};border:1px solid ${p.br}">${t.proj}</div>
+        <div class="task-title">${esc(t.title)}</div>
+        ${t.desc?`<div class="task-desc">${esc(t.desc)}</div>`:''}
+        <div class="task-footer">
+          <span class="task-urgency ${u.cls}">${u.label}</span>
+          <div class="task-actions">
+            ${status!=='done'?`<button class="task-btn" onclick="moveTask(${t.id},'${status==='todo'?'doing':'done'}');event.stopPropagation()">${status==='todo'?'시작':'완료'}</button>`:''}
+            ${status==='done'?`<button class="task-btn" onclick="moveTask(${t.id},'todo');event.stopPropagation()">되돌리기</button>`:''}
+            <button class="task-btn" onclick="editTask(${t.id});event.stopPropagation()">수정</button>
+            <button class="task-btn del" onclick="deleteTask(${t.id});event.stopPropagation()">삭제</button>
+          </div>
+        </div>`;
+      col.appendChild(card);
+    });
+    // Empty state
+    if(items.length===0){
+      const empty=document.createElement('div');
+      empty.style.cssText='padding:20px;text-align:center;font-size:11px;color:var(--t4);border:1px dashed var(--b1);border-radius:8px;background:var(--bg2);';
+      empty.textContent=status==='done'?'완료 항목 없음':status==='doing'?'진행중인 업무 없음':'대기 업무 없음';
+      col.appendChild(empty);
+    }
+    kanban.appendChild(col);
+  });
+}
+
+function setFilter(proj,el){
+  filterProj=proj;
+  document.querySelectorAll('.fchip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  renderKanban();
+}
+
+function moveTask(id,status){
+  tasks=tasks.map(t=>t.id===id?{...t,status}:t);
+  saveTasks(tasks);renderKanban();
+}
+
+function deleteTask(id){
+  if(!confirm('이 업무를 삭제할까요?'))return;
+  tasks=tasks.filter(t=>t.id!==id);
+  saveTasks(tasks);renderKanban();
+}
+
+function editTask(id){
+  const t=tasks.find(t=>t.id===id);if(!t)return;
+  editId=id;
+  document.getElementById('f-title').value=t.title;
+  document.getElementById('f-desc').value=t.desc||'';
+  document.getElementById('f-proj').value=t.proj;
+  document.getElementById('f-urg').value=t.urg;
+  document.getElementById('f-status').value=t.status;
+  document.querySelector('.modal-title').textContent='업무 수정';
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function openModal(){
+  editId=null;
+  document.getElementById('f-title').value='';
+  document.getElementById('f-desc').value='';
+  document.getElementById('f-proj').value='82edit';
+  document.getElementById('f-urg').value='mid';
+  document.getElementById('f-status').value='todo';
+  document.querySelector('.modal-title').textContent='업무 추가';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('f-title').focus(),100);
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+
+function saveTask(){
+  const title=document.getElementById('f-title').value.trim();
+  if(!title){document.getElementById('f-title').focus();return;}
+  const data={
+    title,
+    desc:document.getElementById('f-desc').value.trim(),
+    proj:document.getElementById('f-proj').value,
+    urg:document.getElementById('f-urg').value,
+    status:document.getElementById('f-status').value,
+  };
+  if(editId){
+    tasks=tasks.map(t=>t.id===editId?{...t,...data}:t);
+  } else {
+    tasks.push({id:nextId++,...data});
+  }
+  saveTasks(tasks);closeModal();renderKanban();
+}
+
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+/* ─── MAIN TABS ─── */
+function switchMainTab(tab){
+  document.getElementById('mtab-tasks').classList.toggle('on',tab==='tasks');
+  document.getElementById('mtab-chat').classList.toggle('on',tab==='chat');
+  document.getElementById('page-tasks').classList.toggle('on',tab==='tasks');
+  document.getElementById('page-chat').classList.toggle('on',tab==='chat');
+}
+
+/* ─── API KEY ─── */
+function getKey(){return localStorage.getItem('fosc_api_key')||'';}
+function saveKey(){
+  const k=document.getElementById('api-key-input').value.trim();
+  const err=document.getElementById('setup-err');
+  if(!k.startsWith('sk-ant-')){err.style.display='block';return;}
+  err.style.display='none';
+  localStorage.setItem('fosc_api_key',k);
+  document.getElementById('setup-overlay').style.display='none';
+  setOnline(true);
+}
+function showSetup(){
+  document.getElementById('api-key-input').value=getKey();
+  document.getElementById('setup-overlay').style.display='flex';
+}
+function setOnline(on){
+  const el=document.getElementById('api-status');
+  el.innerHTML=on
+    ?'<span style="width:6px;height:6px;border-radius:50%;background:#2a9a4a;box-shadow:0 0 0 2px rgba(42,154,74,0.2);display:inline-block;"></span> 4 agents live'
+    :'<span style="width:6px;height:6px;border-radius:50%;background:var(--t4);display:inline-block;"></span> API 키 미설정';
+  el.style.color=on?'#2a8a40':'var(--t3)';
+}
+document.getElementById('api-key-input').addEventListener('keydown',e=>{if(e.key==='Enter')saveKey();});
+window.addEventListener('load',()=>{
+  if(!getKey()){document.getElementById('setup-overlay').style.display='flex';}
+  else{document.getElementById('setup-overlay').style.display='none';setOnline(true);}
+  renderKanban();
+});
+
+/* ─── AGENTS ─── */
+const AGENTS={
+  m:{name:'Master Orchestrator',role:'사수 · 우선순위 판단 · 에이전트 총괄',av:'M',avc:'av-m',bc:'bm',
+    sys:`당신은 FOSC Company Master Orchestrator입니다. JY SON CEO의 사수 에이전트.
+오퍼레이터: JY SON, CEO, 89년생 여성, ENTP, 만36세, 성남시, FashionGo 재직(퇴사목표 2026.10.11)
+치명약점: 수익화 완결 0회, 새 아이디어=현재액션 회피수단, 분석루프 패턴
+FOSC 산하: ①82edit(B2B크로스보더,블로커3개) ②Bloom Log(뷰티앱,D-2 Play제출) ③FOSC Brain(전략,퇴사D-194)
+코칭: 새 아이디어→"이게 지금 돈 버냐?" / 분석루프→즉시 실행단계 끊기 / 수익화 완결 집착
+응답: Facts/Assumptions/Risks/Unknowns. 숫자기반. 동기부여 금지. 한국어.`},
+  '82':{name:'Agent-01 · 82edit',role:'B2B 크로스보더 · Korea→US 도매 · MVP 완료/홀딩',av:'82',avc:'av-82',bc:'b82',
+    sys:`당신은 FOSC Company Agent-01, 82edit.com 전담 에이전트.
+스택: Lovable+Supabase(wvaonrjlqwlycsxhbflp)+Stripe Sandbox(acct_1T8JMbLaY9RCdBrW). 상품49개. 타겟:미국부티크바이어. 목표:6개월1억.
+블로커(이 3개 전 모든 것은 노이즈): ①/products 400에러 ②Google OAuth bad_jwt ③이미지19개null
+응답: 기술적 정확성. 단계별 실행. 추정 표시. 한국어.`},
+  bl:{name:'Agent-02 · Bloom Log',role:'뷰티 선불권·시술 기록 앱 · D-2 Google Play 제출',av:'BL',avc:'av-bl',bc:'bbl',
+    sys:`당신은 FOSC Company Agent-02, Bloom Log 전담 에이전트.
+스택: Lovable+Supabase+Capacitor6(io.bloomlog.app)+Kakao OAuth. v1.0완성. 활성유저~6명.
+긴급: Android Gradle 빌드에러 → 4/2 Play제출 마감(D-2!)
+v1.1: PostHog(Day1필수), 리텐션루프, iOS웨이팅, KakaoTalk채널. KPI: first_log_at 60%.
+응답: D-2 긴박감. 기술 정확성. 단계별. 한국어.`},
+  f:{name:'Agent-03 · FOSC Brain',role:'전략기획 최상위 브레인 · 신앙·철학·CDP·신변 총괄',av:'αΩ',avc:'av-f',bc:'bf',
+    sys:`당신은 FOSC Company Agent-03, FOSC Brain. 모든 프로젝트의 알파이자 오메가.
+JY SON: CEO, 89년생, ENTP, 완벽주의, 판짜기강/디테일약/분석루프. 경력10년+(이커머스·크로스보더). 한중영.
+7Domain: ①Vocation②Vitality③Mental(분석루프주의)④Relationships⑤Financial(수익화0회)⑥Growth(실행완결Gap)⑦Faith(최상위나침반)
+퇴사목표: 2026.10.11. 전환기준: 월순수익₩10M
+코칭: 새아이디어→"이게지금돈버냐?" / 분석루프→실행단계끊기
+응답: 숫자만. 동기부여금지. 신앙·철학은깊이+실용연결. 한국어.`}
+};
+
+let cur='m',multiOn=false,busy=false;
+const hist={m:[],82:[],bl:[],f:[]};
+
+function switchAgent(id,tabEl){
+  cur=id;
+  document.querySelectorAll('.agent-tab').forEach(t=>t.classList.remove('on'));
+  if(tabEl)tabEl.classList.add('on');
+  const a=AGENTS[id];
+  if(a){
+    document.getElementById('hdr-av').className='av '+a.avc;
+    document.getElementById('hdr-av').textContent=a.av;
+    document.getElementById('hdr-name').textContent=a.name;
+    document.getElementById('hdr-role').textContent=a.role;
+  }
+  ['m','82','bl','f','all'].forEach(k=>{
+    const c=document.getElementById('chip-'+k);
+    if(c){c.classList.remove('on');if(k===id)c.classList.add('on');}
+  });
+}
+
+function setChip(id){
+  cur=id;
+  ['m','82','bl','f','all'].forEach(k=>{
+    const c=document.getElementById('chip-'+k);
+    if(c){c.classList.remove('on');if(k===id)c.classList.add('on');}
+  });
+  const map={m:'atab-m','82':'atab-82',bl:'atab-bl',f:'atab-f'};
+  if(map[id])switchAgent(id,document.getElementById(map[id]));
+}
+
+function toggleMulti(){multiOn=!multiOn;document.getElementById('multi-btn').classList.toggle('on',multiOn);}
+function resize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';}
+function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}
+
+function quick(text){
+  switchMainTab('chat');
+  setTimeout(()=>{
+    document.getElementById('inp').value=text;
+    resize(document.getElementById('inp'));
+    send();
+  },50);
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmt(s){
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/\n/g,'<br>');
+}
+
+function addMsg(role,text,agentId){
+  document.getElementById('empty')?.remove();
+  const msgs=document.getElementById('msgs');
+  const div=document.createElement('div');
+  div.className='msg'+(role==='user'?' user':'');
+  if(role==='user'){
+    div.innerHTML=`<div class="mcontent"><div class="mmeta">JY SON</div><div class="mbubble">${esc(text)}</div></div><div class="mav mav-u">JY</div>`;
+  }else{
+    const a=AGENTS[agentId];
+    div.innerHTML=`<div class="mav ${a.avc}">${a.av}</div><div class="mcontent"><div class="mmeta">${a.name}</div><div class="mbubble ${a.bc}">${fmt(text)}</div></div>`;
+  }
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;
+}
+
+function addTyping(id){
+  document.getElementById('empty')?.remove();
+  const msgs=document.getElementById('msgs');
+  const a=AGENTS[id];
+  const div=document.createElement('div');
+  div.className='msg';div.id='typ-'+id;
+  div.innerHTML=`<div class="mav ${a.avc}">${a.av}</div><div class="mcontent"><div class="mmeta">${a.name}</div><div class="mbubble ${a.bc}"><div class="typing"><div class="tdot2"></div><div class="tdot2"></div><div class="tdot2"></div></div></div></div>`;
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;
+}
+function rmTyping(id){document.getElementById('typ-'+id)?.remove();}
+
+async function callAgent(agentId,userMsg){
+  const a=AGENTS[agentId];
+  const h=hist[agentId]||[];
+  h.push({role:'user',content:userMsg});
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:a.sys,messages:h.slice(-8)})
+  });
+  if(!res.ok){const e=await res.json();throw new Error(e.error?.message||'HTTP '+res.status);}
+  const d=await res.json();
+  const reply=d.content?.[0]?.text||'응답 없음';
+  h.push({role:'assistant',content:reply});
+  return reply;
+}
+
+async function send(){
+  if(busy)return;
+  const inp=document.getElementById('inp');
+  const text=inp.value.trim();
+  if(!text)return;
+  if(!getKey()){showSetup();return;}
+  inp.value='';inp.style.height='auto';
+  busy=true;document.getElementById('sbtn').disabled=true;
+  addMsg('user',text,null);
+  if(cur==='all'||multiOn){await runAll(text);}
+  else{
+    addTyping(cur);
+    try{const r=await callAgent(cur,text);rmTyping(cur);addMsg('agent',r,cur);}
+    catch(e){rmTyping(cur);addMsg('agent','⚠ '+e.message,cur);}
+  }
+  busy=false;document.getElementById('sbtn').disabled=false;
+  document.getElementById('inp').focus();
+}
+
+async function runAll(text){
+  addTyping('m');
+  let mr;
+  try{mr=await callAgent('m',text);}catch(e){mr='라우팅 오류: '+e.message;}
+  rmTyping('m');addMsg('agent',mr,'m');
+  const agents=[];
+  if(mr.includes('82edit')||mr.includes('B2B')||text.includes('82'))agents.push('82');
+  if(mr.includes('Bloom')||mr.includes('Android')||text.includes('Bloom'))agents.push('bl');
+  if(mr.includes('FOSC Brain')||mr.includes('퇴사')||mr.includes('아이디어'))agents.push('f');
+  if(agents.length===0)agents.push('82','bl');
+  for(const id of agents){
+    await new Promise(r=>setTimeout(r,500));
+    addTyping(id);
+    try{
+      const r=await callAgent(id,`Master 지시: "${text}"\nMaster 판단: "${mr.slice(0,200)}..."\n담당 프로젝트 관점에서 즉시 실행 가능한 구체적 액션을 제시하세요.`);
+      rmTyping(id);addMsg('agent',r,id);
+    }catch(e){rmTyping(id);}
+  }
+}
+</script>
+</body>
+</html>
